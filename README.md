@@ -11,14 +11,24 @@ trustworthy** for a human decision-maker.
 EIA API v2 (real data: weekly retail, daily spot)
         │
         ▼
-NestJS ingestion service (scheduled poll → normalize → idempotent upsert)
+Ingestion module (poll → normalize → idempotent upsert)
         │
         ▼
-PostgreSQL read model (raw price observations + ingestion run log)
+Neon Postgres read model (raw price observations + ingestion run log)
         │
         ▼
-Next.js dashboard (price cards · trends chart · system health)
+Next.js dashboard + API routes (price cards · trends chart · system health)
 ```
+
+A single Next.js app does everything: API route handlers serve the data and run
+ingestion, the dashboard renders it, and the data lives in serverless Postgres
+(Neon). Ingestion is triggered two ways:
+
+- **Locally**, a boot-time scheduler (`instrumentation.ts`) runs it on startup
+  and every 5 minutes — one process, like running it on your machine.
+- **On Vercel** (no persistent process), an external cron — a GitHub Actions
+  workflow (`.github/workflows/ingest.yml`) — POSTs to
+  `/api/health/ingestion/trigger` every 5 minutes instead.
 
 Three deliberate properties:
 
@@ -32,31 +42,37 @@ Three deliberate properties:
    periods just get a `lastFetchedAt` bump. So `ingestedAt` honestly reflects
    when the value last *moved*, while `lastFetchedAt` shows when we last
    *confirmed* it.
-3. **Fresh on startup.** The ingestion service fetches all series once on boot,
+3. **Fresh on startup.** Locally the scheduler fetches all series once on boot,
    so the dashboard has current data immediately rather than waiting for the
-   first cron tick.
+   first scheduled tick.
 
 ## Run locally
 
-Requires Node ≥ 20, Docker, and an EIA API key
-([free, instant](https://www.eia.gov/opendata/register.php)).
+Requires Node ≥ 20, an EIA API key
+([free, instant](https://www.eia.gov/opendata/register.php)), and a Postgres
+connection string (a free [Neon](https://neon.tech) project works great).
 
 ```bash
-cp .env.example .env          # then paste your key into EIA_API_KEY=
+cp .env.example .env          # paste your EIA_API_KEY and DATABASE_URL
 npm install
-make db-up                    # start Postgres 16 (waits until healthy)
-make migrate                  # apply TypeORM migrations
-make api                      # terminal 1 — NestJS API on :3001
-make web                      # terminal 2 — Next.js app on :3000
+npm run dev                   # Next.js app on :3000 (API + UI + scheduler)
 ```
 
-Open <http://localhost:3000>. The API fetches all five series on startup, so
-data appears right away — but you can always force a re-fetch with the
-**Refresh data** button (or the **System health** → **Trigger ingestion now**
-button, or `make trigger`).
+Open <http://localhost:3000>. The schema is created automatically on first run.
+The app fetches all five series on startup, so data appears right away — but you
+can always force a re-fetch with the **Refresh data** button (or the
+**System health** → **Trigger ingestion now** button, or `make trigger`).
 
-`make` with no target lists every command (db up/down/reset/psql, migrations,
-trigger, etc.).
+## Deploy to Vercel
+
+1. Create a free [Neon](https://neon.tech) project and copy its pooled
+   `DATABASE_URL`.
+2. Push this repo to GitHub and import it into [Vercel](https://vercel.com).
+3. In Vercel → Project → Settings → Environment Variables, set `EIA_API_KEY`,
+   `DATABASE_URL`, and a `CRON_SECRET` (any random string).
+4. In GitHub → repo → Settings → Secrets and variables → Actions, add
+   `APP_URL` (your `https://…vercel.app` URL) and `CRON_SECRET` (the same value).
+   The `.github/workflows/ingest.yml` cron then drives ingestion every 5 minutes.
 
 ## Data
 
@@ -70,9 +86,9 @@ Five series from EIA API v2 — three retail fuels and two crude benchmarks:
 | `wti_spot` | WTI crude (Cushing) | daily | $/bbl |
 | `brent_spot` | Brent crude (Europe) | daily | $/bbl |
 
-The series registry ([`packages/shared/src/series.ts`](packages/shared/src/series.ts))
-is the single source of truth for routes, facets, units, and expected refresh
-cadence — shared by both the ingestion service and the frontend.
+The series registry ([`lib/series.ts`](lib/series.ts)) is the single source of
+truth for routes, facets, units, and expected refresh cadence — shared by both
+the ingestion logic and the frontend.
 
 ## A note on freshness
 
@@ -95,11 +111,14 @@ weekly series and a daily series get different thresholds.
 
 ## One deliberate tradeoff
 
-Schema changes go through **explicit TypeORM migrations** (`synchronize: false`),
-not auto-sync. It's more ceremony per change, but every schema change is
-reviewable and reversible — which matters as soon as there's data you can't lose.
-For a single-user demo `synchronize: true` would be faster; for anything that
-outlives the weekend, migrations are the right call.
+Persistence is a thin hand-written query layer over Neon Postgres (the
+`@neondatabase/serverless` driver) rather than an ORM. The queries are simple
+and the storage contract is deliberate — prices are `numeric(12,4)` read back as
+strings so change-detection stays exact, periods are `date`, and timestamps are
+`timestamptz`. The schema is created idempotently on first run
+(`CREATE TABLE IF NOT EXISTS`). For this read model that's enough; a migration
+tool would be the right call once the schema starts evolving against data you
+can't lose.
 
 ## What I'd do with more time
 
@@ -113,6 +132,6 @@ outlives the weekend, migrations are the right call.
 ## What's intentionally out of scope
 
 No auth (single-user demo), no Redis, no message queue, no microservices. One
-NestJS app with a cron is enough. The one property worth protecting is ingestion
-**idempotency**, a correctness guarantee verified by re-running ingestion and
-confirming the row count is unchanged.
+Next.js app with a boot-time scheduler is enough. The one property worth
+protecting is ingestion **idempotency**, a correctness guarantee verified by
+re-running ingestion and confirming the row count is unchanged.
