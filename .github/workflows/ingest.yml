@@ -1,0 +1,24 @@
+name: Ingest fuel prices
+
+# Polls the deployed app's ingestion endpoint every 5 minutes. This replaces an
+# in-app scheduler, which can't run on Vercel's serverless functions. Requires
+#   APP_URL      - the deployed base URL, e.g. https://your-app.vercel.app
+#   CRON_SECRET  - the same value set as a Vercel env var on the app
+on:
+  schedule:
+    - cron: "*/5 * * * *" # every 5 minutes (UTC)
+  workflow_dispatch: {} # allow manual runs from the Actions tab
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger ingestion
+        run: |
+          curl -fsS -X POST "$APP_URL/api/health/ingestion/trigger" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
