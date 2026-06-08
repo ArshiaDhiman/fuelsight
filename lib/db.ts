@@ -33,6 +33,7 @@ export interface RunRow {
   status: string;
   rowsInserted: number;
   rowsUpdated: number;
+  rowsUnchanged: number;
   errorMessage: string | null;
 }
 
@@ -87,15 +88,18 @@ function ensureSchema(): Promise<void> {
           ON price_observation ("seriesKey", period)`;
       await db`
         CREATE TABLE IF NOT EXISTS ingestion_run (
-          id             uuid PRIMARY KEY,
-          "seriesKey"    varchar NOT NULL,
-          "startedAt"    timestamptz NOT NULL,
-          "finishedAt"   timestamptz,
-          status         varchar NOT NULL DEFAULT 'success',
-          "rowsInserted" integer NOT NULL DEFAULT 0,
-          "rowsUpdated"  integer NOT NULL DEFAULT 0,
-          "errorMessage" text
+          id               uuid PRIMARY KEY,
+          "seriesKey"      varchar NOT NULL,
+          "startedAt"      timestamptz NOT NULL,
+          "finishedAt"     timestamptz,
+          status           varchar NOT NULL DEFAULT 'success',
+          "rowsInserted"   integer NOT NULL DEFAULT 0,
+          "rowsUpdated"    integer NOT NULL DEFAULT 0,
+          "rowsUnchanged"  integer NOT NULL DEFAULT 0,
+          "errorMessage"   text
         )`;
+      await db`
+        ALTER TABLE ingestion_run ADD COLUMN IF NOT EXISTS "rowsUnchanged" integer NOT NULL DEFAULT 0`;
       await db`
         CREATE INDEX IF NOT EXISTS "IDX_ingestion_run_series_started"
           ON ingestion_run ("seriesKey", "startedAt")`;
@@ -249,6 +253,7 @@ export async function finishRun(
     status: string;
     rowsInserted: number;
     rowsUpdated: number;
+    rowsUnchanged: number;
     errorMessage: string | null;
   },
 ): Promise<void> {
@@ -259,6 +264,7 @@ export async function finishRun(
       status = ${fields.status},
       "rowsInserted" = ${fields.rowsInserted},
       "rowsUpdated" = ${fields.rowsUpdated},
+      "rowsUnchanged" = ${fields.rowsUnchanged},
       "errorMessage" = ${fields.errorMessage}
     WHERE id = ${id}
   `;
@@ -296,7 +302,7 @@ export async function findLastRun(
     SELECT id, "seriesKey",
            to_char("startedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "startedAt",
            to_char("finishedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt",
-           status, "rowsInserted", "rowsUpdated", "errorMessage"
+           status, "rowsInserted", "rowsUpdated", "rowsUnchanged", "errorMessage"
     FROM ingestion_run
     WHERE "seriesKey" = ${seriesKey}
     ORDER BY "startedAt" DESC LIMIT 1
@@ -313,7 +319,7 @@ export async function selectRunsSince(
     SELECT id, "seriesKey",
            to_char("startedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "startedAt",
            to_char("finishedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt",
-           status, "rowsInserted", "rowsUpdated", "errorMessage"
+           status, "rowsInserted", "rowsUpdated", "rowsUnchanged", "errorMessage"
     FROM ingestion_run
     WHERE "seriesKey" = ${seriesKey} AND "startedAt" > ${sinceIso}
   `) as RunRow[];

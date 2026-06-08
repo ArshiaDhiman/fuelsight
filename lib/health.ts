@@ -17,7 +17,7 @@ export async function status(): Promise<IngestionHealth> {
 
       const last24 = await selectRunsSince(seriesKey, since.toISOString());
       const rowsLast24h = last24.reduce(
-        (acc, r) => acc + r.rowsInserted + r.rowsUpdated,
+        (acc, r) => acc + r.rowsInserted + r.rowsUpdated + r.rowsUnchanged,
         0,
       );
 
@@ -30,6 +30,7 @@ export async function status(): Promise<IngestionHealth> {
               status: lastRun.status as IngestionStatus,
               rowsInserted: lastRun.rowsInserted,
               rowsUpdated: lastRun.rowsUpdated,
+              rowsUnchanged: lastRun.rowsUnchanged,
               errorMessage: lastRun.errorMessage,
             }
           : null,

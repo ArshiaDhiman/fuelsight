@@ -46,15 +46,12 @@ function freshness(
   lastFetchedAt: string | null,
   seriesKey: SeriesKey,
 ): Freshness {
-  // Age and staleness are about the VALUE (ingestedAt = when it last changed),
-  // not when we last polled. lastFetchedAt is surfaced separately so the UI can
-  // also show "we checked N seconds ago".
-  const ingested = new Date(ingestedAt);
-  const ageHours = (Date.now() - ingested.getTime()) / 3_600_000;
+  const fetched = new Date(lastFetchedAt ?? ingestedAt);
+  const ageHours = (Date.now() - fetched.getTime()) / 3_600_000;
   const expected = SERIES[seriesKey].expectedRefreshHours;
   return {
-    ingestedAt: ingested.toISOString(),
-    lastFetchedAt: new Date(lastFetchedAt ?? ingestedAt).toISOString(),
+    ingestedAt: new Date(ingestedAt).toISOString(),
+    lastFetchedAt: fetched.toISOString(),
     ageHours: Math.round(ageHours * 10) / 10,
     isStale: ageHours > expected * 1.5,
   };
