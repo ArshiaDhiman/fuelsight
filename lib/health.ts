@@ -1,7 +1,7 @@
 import type { IngestionHealth, IngestionStatus } from "./dto";
 import { SERIES_KEYS } from "./series";
 import { INGEST_INTERVAL_MS } from "./ingestion";
-import { findLastRun, selectRunsSince } from "./db";
+import { countObservations, findLastRun } from "./db";
 
 /**
  * Per-series last-run summary, 24h row counts, and the estimated next run.
@@ -9,17 +9,10 @@ import { findLastRun, selectRunsSince } from "./db";
  */
 
 export async function status(): Promise<IngestionHealth> {
-  const since = new Date(Date.now() - 24 * 3_600_000);
-
   const perSeries = await Promise.all(
     SERIES_KEYS.map(async (seriesKey) => {
       const lastRun = await findLastRun(seriesKey);
-
-      const last24 = await selectRunsSince(seriesKey, since.toISOString());
-      const rowsLast24h = last24.reduce(
-        (acc, r) => acc + r.rowsInserted + r.rowsUpdated + r.rowsUnchanged,
-        0,
-      );
+      const storedRows = await countObservations(seriesKey);
 
       return {
         seriesKey,
@@ -35,7 +28,7 @@ export async function status(): Promise<IngestionHealth> {
             }
           : null,
         nextRun: nextScheduledRun(),
-        rowsLast24h,
+        rowsLast24h: storedRows,
       };
     }),
   );

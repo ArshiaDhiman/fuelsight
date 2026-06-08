@@ -57,7 +57,7 @@ export function SystemHealth() {
                   <th className="py-2 pr-4 font-medium">Last poll</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
                   <th className="py-2 pr-4 font-medium">Next</th>
-                  <th className="py-2 pr-4 font-medium">Rows 24h</th>
+                  <th className="py-2 pr-4 font-medium">Stored Rows</th>
                 </tr>
               </thead>
               <tbody>

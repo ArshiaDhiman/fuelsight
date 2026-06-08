@@ -202,6 +202,14 @@ export async function bumpLastFetched(
   `;
 }
 
+export async function countObservations(seriesKey: string): Promise<number> {
+  const q = await db();
+  const rows = await q`
+    SELECT COUNT(*)::integer AS count FROM price_observation WHERE "seriesKey" = ${seriesKey}
+  `;
+  return (rows[0] as { count: number }).count;
+}
+
 export async function findLatestObservation(
   seriesKey: string,
 ): Promise<ObservationRow | undefined> {
