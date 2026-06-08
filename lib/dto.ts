@@ -32,6 +32,7 @@ export interface SeriesHealth {
     status: IngestionStatus;
     rowsInserted: number;
     rowsUpdated: number;
+    rowsUnchanged: number;
     errorMessage: string | null;
   } | null;
   nextRun: string | null;

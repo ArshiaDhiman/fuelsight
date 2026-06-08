@@ -114,6 +114,7 @@ export async function ingestSeries(seriesKey: SeriesKey): Promise<IngestResult> 
       status: "success",
       rowsInserted: inserted,
       rowsUpdated: changed,
+      rowsUnchanged: unchangedPeriods.length,
       errorMessage: null,
     });
 
@@ -137,6 +138,7 @@ export async function ingestSeries(seriesKey: SeriesKey): Promise<IngestResult> 
       status: "failure",
       rowsInserted: 0,
       rowsUpdated: 0,
+      rowsUnchanged: 0,
       errorMessage: message,
     });
     await pruneRuns(seriesKey);
