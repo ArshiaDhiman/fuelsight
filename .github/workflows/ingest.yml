@@ -1,12 +1,16 @@
 name: Ingest fuel prices
 
-# Polls the deployed app's ingestion endpoint every 5 minutes. This replaces an
-# in-app scheduler, which can't run on Vercel's serverless functions. Requires
+# Polls the deployed app's ingestion endpoint every 15 minutes. This replaces
+# an in-app scheduler, which can't run on Vercel's serverless functions.
+# Note: primary scheduler is cron-job.org (100 req/day free tier = ~96/day at
+# 15 min intervals). This GitHub Actions cron is a backup — GH does not
+# guarantee 15-min precision and may fire less frequently on inactive repos.
+# Requires:
 #   APP_URL      - the deployed base URL, e.g. https://your-app.vercel.app
 #   CRON_SECRET  - the same value set as a Vercel env var on the app
 on:
   schedule:
-    - cron: "*/5 * * * *" # every 5 minutes (UTC)
+    - cron: "*/15 * * * *" # every 15 minutes (UTC)
   workflow_dispatch: {} # allow manual runs from the Actions tab
 
 jobs:
