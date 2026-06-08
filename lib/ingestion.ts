@@ -24,7 +24,7 @@ import {
  * How often the scheduler polls every series. Shared so the boot-time
  * setInterval and the System Health "next run" estimate can never drift apart.
  */
-export const INGEST_INTERVAL_MS = 5 * 60_000;
+export const INGEST_INTERVAL_MS = 15 * 60_000;
 
 export interface IngestResult {
   seriesKey: SeriesKey;
