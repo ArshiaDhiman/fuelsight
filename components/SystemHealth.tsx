@@ -39,7 +39,15 @@ export function SystemHealth() {
 
       {open && (
         <div className="border-t border-slate-100 px-5 py-4">
-          <div className="mb-3 flex justify-end">
+          <div className="mb-3 flex items-center justify-end gap-3">
+            {trigger.isError && (
+              <span className="text-sm text-red-600">
+                Trigger failed — check the cron secret.
+              </span>
+            )}
+            {trigger.isSuccess && !trigger.isPending && (
+              <span className="text-sm text-emerald-600">Ingestion complete.</span>
+            )}
             <button
               onClick={() => trigger.mutate(undefined)}
               disabled={trigger.isPending}
